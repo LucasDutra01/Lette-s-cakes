@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LAVIOOLET Bakery Idle</title>
+    <style>
+        :root {
+            --bg-color: #FAF5FF;
+            --text-dark: #2D3748;
+            --text-muted: #718096;
+            --panel-bg: rgba(255, 255, 255, 0.95);
+            --upgrade-bg: #805AD5;
+            --upgrade-hover: #6B46C1;
+            --accent: #9F7AEA;
+            --danger: #E53E3E;
+            --success: #38A169;
+            --warning: #DD6B20;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh; /* Fallback para navegadores antigos */
+            height: 100dvh; /* Altura din�mica real */
+            touch-action: none;
+            display: flex;
+            flex-direction: column;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: block;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Camada da Interface */
+        #ui-layer {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            pointer-events: none; /* Permite cliques no canvas */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* Permitir cliques apenas nos elementos de UI */
+        .interactive-ui {
+            pointer-events: auto;
+        }
+
+        /* ============================
+           HUD TOPO (MOBILE FIRST)
+        ============================ */
+        .top-hud {
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 2px solid #D6BCFA;
+            border-radius: 0 0 20px 20px;
+            padding: 10px 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 0 5px;
+            transition: all 0.3s ease;
+        }
+
+        .hud-main-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stat-box {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 700;
+        }
+
+        .stat-icon { width: 22px; height: 22px; }
+
+        .money-box { color: var(--success); font-size: 1.3rem; }
+        .maint-box { color: var(--danger); font-size: 0.95rem; }
+
+        .hud-sub-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            background: #F3EBFF;
+            padding: 5px 10px;
+            border-radius: 8px;
+        }
+        
+        .sub-stat {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .sub-stat svg { width: 14px; height: 14px; stroke: currentColor; fill: none; }
+
+        /* Bot�es Flutuantes (A��es do Jogo) */
+        .floating-actions {
+            position: absolute;
+            top: 85px;
+            right: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .action-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            background: var(--panel-bg);
+            border: 2px solid #D6BCFA;
+            color: var(--text-dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .action-btn:active { transform: scale(0.9); }
+        .action-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; }
+
+        /* ============================
+           PAINEL DE UPGRADES
+        ============================ */
+        .bottom-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-top: 2px solid #D6BCFA;
+            border-radius: 25px 25px 0 0;
+            padding: 15px 15px 45px 15px; /* Margem inferior de seguran�a mobile */
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: all 0.3s ease;
+        }
+
+        /* Scroll horizontal base para Mobile */
+        .upgrades-scroll {
+            display: flex;
+            overflow-x: auto;
+            gap: 12px;
+            padding-bottom: 5px;
+            scrollbar-width: none; 
+            scroll-snap-type: x mandatory;
+        }
+        .upgrades-scroll::-webkit-scrollbar { display: none; } 
+
+        .upgrade-card {
+            flex: 0 0 140px;
+            scroll-snap-align: start;
+            background: var(--upgrade-bg);
+            color: white;
+            border: 2px solid #553C9A;
+            border-radius: 16px;
+            padding: 12px;
+            cursor: pointer;
+            text-align: left;
+            position: relative;
+            box-shadow: 0 4px 0 #44337A;
+            transition: all 0.1s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .upgrade-card:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 #44337A;
+        }
+
+        .upgrade-card:disabled {
+            background: #A0AEC0;
+            border-color: #718096;
+            box-shadow: 0 4px 0 #4A5568;
+            opacity: 0.8;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+
+        .card-icon {
+            background: rgba(255,255,255,0.2);
+            padding: 6px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card-icon svg { width: 18px; height: 18px; stroke: white; fill: none; }
+
+        .card-lvl {
+            background: rgba(0,0,0,0.3);
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+
+        .card-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            line-height: 1.2;
+            margin-bottom: 8px;
+            flex-grow: 1;
+        }
+
+        .card-cost {
+            color: #FEEBC8;
+            font-size: 0.95rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .card-cost svg { width: 14px; height: 14px; stroke: currentColor; fill: none; }
+
+        /* Bot�o Vender Principal */
+        .sell-area {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .sell-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: var(--text-dark);
+            padding: 0 5px;
+        }
+        .sell-info .val { color: var(--success); }
+
+        .sell-btn {
+            background: linear-gradient(180deg, #B794F4, #9F7AEA);
+            color: white;
+            font-size: 2rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            padding: 15px;
+            border: none;
+            border-radius: 18px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #6B46C1, 0 10px 20px rgba(159, 122, 234, 0.3);
+            text-shadow: 1px 2px 0 #553C9A;
+            transition: all 0.1s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sell-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #6B46C1;
+        }
+
+        /* ============================
+           MODAIS E OVERLAYS
+        ============================ */
+        .overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: none; justify-content: center; align-items: center;
+            z-index: 20; background: rgba(0, 0, 0, 0.75); pointer-events: auto;
+        }
+
+        #pause-overlay { background: rgba(0,0,0,0.5); color: white; font-size: 3rem; font-weight: 900; letter-spacing: 3px; pointer-events: none; }
+        #game-over-overlay { background: rgba(100, 0, 0, 0.85); }
+
+        .modal-box {
+            background: #2D3748; padding: 30px; border-radius: 20px;
+            text-align: center; border: 4px solid #CBD5E0;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6); color: white; width: 90%; max-width: 400px;
+        }
+        .game-over-box { border-color: var(--danger); }
+        .modal-box h1 { font-size: 2.2rem; color: #FC8181; margin-bottom: 10px; text-transform: uppercase; }
+        .modal-box h2 { font-size: 1.6rem; color: #FBD38D; margin-bottom: 15px; }
+        .modal-box p { font-size: 1rem; margin-bottom: 25px; color: #E2E8F0; }
+
+        .modal-buttons { display: flex; flex-direction: column; gap: 12px; }
+        .btn-modal {
+            padding: 15px; font-size: 1.1rem; font-weight: bold;
+            border: none; border-radius: 12px; cursor: pointer; transition: all 0.1s;
+        }
+        .btn-danger { background: var(--danger); color: white; box-shadow: 0 4px 0 #9B2C2C; }
+        .btn-danger:active { transform: translateY(4px); box-shadow: 0 0 0 #9B2C2C; }
+        .btn-neutral { background: #718096; color: white; box-shadow: 0 4px 0 #4A5568; }
+        .btn-neutral:active { transform: translateY(4px); box-shadow: 0 0 0 #4A5568; }
+        .btn-primary { background: #6B46C1; color: white; box-shadow: 0 4px 0 #44337A; }
+        .btn-primary:active { transform: translateY(4px); box-shadow: 0 0 0 #44337A; }
+
+        /* Menu Principal */
+        #main-menu {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(135deg, #FAF5FF, #E9D8FD);
+            z-index: 2000; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; text-align: center; padding: 20px;
+        }
+        #main-menu .logo-icon { width: 80px; height: 80px; stroke: #553C9A; margin-bottom: 15px; }
+        #main-menu h1 { font-size: 2.8rem; color: #553C9A; margin-bottom: 15px; text-shadow: 2px 2px 0px white; line-height: 1.1; }
+        #main-menu p { font-size: 1.1rem; color: #44337A; margin-bottom: 40px; font-weight: 600; }
+        .menu-btn {
+            font-size: 1.2rem; padding: 18px; margin-bottom: 15px;
+            border-radius: 50px; border: 3px solid white; font-weight: bold;
+            cursor: pointer; text-transform: uppercase; color: white; width: 100%; max-width: 300px;
+        }
+        .btn-new { background: var(--accent); box-shadow: 0 6px 0 #6B46C1; }
+        .btn-new:active { transform: translateY(4px); box-shadow: 0 2px 0 #6B46C1; }
+
+        /* Tutorial */
+        #tutorial-backdrop {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.75); z-index: 90; display: none;
+        }
+        #tutorial-dialog {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: var(--panel-bg); border: 4px solid var(--accent);
+            border-radius: 15px; padding: 25px; width: 90%; max-width: 350px;
+            text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.8); z-index: 1001; display: none;
+        }
+        #tut-title { color: var(--text-dark); margin-bottom: 10px; font-size: 1.5rem; }
+        #tut-text { color: #4A5568; margin-bottom: 20px; line-height: 1.4; font-size: 1rem; }
+        
+        .tutorial-highlight { z-index: 100 !important; position: relative; }
+        .tutorial-highlight::after {
+            content: ''; position: absolute; top: -5px; left: -5px; right: -5px; bottom: -5px;
+            border: 4px dashed #ED64A6; border-radius: 15px;
+            animation: pulseBorder 1.5s infinite; pointer-events: none;
+        }
+        @keyframes pulseBorder {
+            0% { opacity: 0.5; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.02); }
+            100% { opacity: 0.5; transform: scale(1); }
+        }
+
+        .floating-text {
+            position: absolute; color: #38A169; font-weight: bold; font-size: 1.5rem;
+            pointer-events: none; animation: floatUp 1s ease-out forwards;
+            text-shadow: 1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff; z-index: 50;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-50px) scale(1.2); }
+        }
+
+        /* ============================
+           RESPONSIVIDADE: TABLET
+        ============================ */
+        @media (min-width: 768px) and (max-width: 1024px) {
+            .top-hud {
+                width: 90%; max-width: 600px; margin: 0 auto;
+            }
+            .bottom-panel {
+                width: 90%; max-width: 700px; margin: 0 auto;
+                border-radius: 25px 25px 0 0; border-left: 2px solid #D6BCFA; border-right: 2px solid #D6BCFA;
+                padding: 20px 20px 25px 20px;
+            }
+            .upgrades-scroll {
+                flex-wrap: wrap; /* Cart�es ajustam-se para 2 ou mais linhas */
+                justify-content: center;
+                overflow-x: visible; /* Tira o scroll horizontal */
+            }
+            .upgrade-card { flex: 1 1 150px; max-width: 250px; }
+            .floating-actions { right: calc(50vw - 360px); }
+        }
+
+        /* ============================
+           RESPONSIVIDADE: DESKTOP
+        ============================ */
+        @media (min-width: 1025px) {
+            .spacer { display: none; }
+            #ui-layer {
+                flex-direction: row; /* Muda o empilhamento de Vertical para Horizontal */
+                padding: 20px;
+                align-items: stretch;
+            }
+            .top-hud {
+                position: absolute; top: 20px; left: 50%;
+                transform: translateX(-50%); width: 700px;
+                border-radius: 20px; border: 2px solid #D6BCFA; margin: 0;
+            }
+            .floating-actions {
+                top: 20px; left: 20px; right: auto;
+                flex-direction: row; /* Bot�es no canto superior esquerdo */
+            }
+            .bottom-panel {
+                /* Converte num PAINEL LATERAL na direita (Estilo Tycoon Cl�ssico) */
+                width: 350px; height: calc(100vh - 40px); margin: 0; margin-left: auto; 
+                border-radius: 25px; border: 2px solid #D6BCFA; padding: 20px;
+                justify-content: flex-start; box-shadow: -4px 0 20px rgba(0,0,0,0.05);
+            }
+            .upgrades-scroll {
+                flex-direction: column; /* Cart�es empilhados verticalmente */
+                overflow-y: auto; overflow-x: hidden; flex-wrap: nowrap; height: 100%;
+            }
+            .upgrade-card { flex: 0 0 auto; width: 100%; }
+            .sell-area {
+                margin-top: auto; padding-top: 15px; border-top: 2px dashed #E9D8FD;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-layer">
+        
+        <!-- HUD TOPO -->
+        <div class="top-hud interactive-ui" id="ui-top-bar">
+            <div class="hud-main-row">
+                <div class="stat-box money-box">
+                    <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    <span id="money-display">50</span>
+                </div>
+                <div class="stat-box maint-box">
+                    <svg class="stat-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path></svg>
+                    <span id="maint-display">-R$ 0/s</span>
+                </div>
+            </div>
+            <div class="hud-sub-row">
+                <div class="sub-stat">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
+                    <span id="spawn-display">1.0/s</span>
+                </div>
+                <div class="sub-stat">
+                    <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    <span id="claws-display">1</span>
+                </div>
+                <div class="sub-stat">
+                    <svg viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                    <span id="sold-display">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- A��ES FLUTUANTES -->
+        <div class="floating-actions interactive-ui">
+            <div class="action-btn" id="btn-pause" onclick="game.togglePause()">
+                <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+            </div>
+            <div class="action-btn" id="btn-audio" onclick="audio.toggle()">
+                <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>
+            </div>
+            <div class="action-btn" onclick="game.saveGame()">
+                <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+            </div>
+            <div class="action-btn" onclick="game.promptRestart()">
+                <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"></polyline><polyline points="23 20 23 14 17 14"></polyline><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"></path></svg>
+            </div>
+        </div>
+
+        <!-- ESPA�ADOR PARA MOBILE/TABLET (Escondido no Desktop) -->
+        <div class="spacer" style="flex-grow: 1;"></div>
+
+        <!-- PAINEL DE UPGRADES -->
+        <div class="bottom-panel interactive-ui" id="ui-bottom-panel">
+            
+            <!-- Cards de Upgrade -->
+            <div class="upgrades-scroll" id="ui-upgrades">
+                <button class="upgrade-card" id="btn-upg-belt" onclick="game.buyUpgrade('beltSpeed')">
+                    <div class="card-header">
+                        <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path><polyline points="13 2 13 9 20 9"></polyline></svg></div>
+                        <div class="card-lvl" id="lvl-belt">Lv 1</div>
+                    </div>
+                    <div class="card-title">Velocidade Esteira</div>
+                    <div class="card-cost"><svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg> <span id="cost-belt">50</span></div>
+                </button>
+                
+                <button class="upgrade-card" id="btn-upg-claw" onclick="game.buyUpgrade('clawSpeed')">
+                    <div class="card-header">
+                        <div class="card-icon"><svg viewBox="0 0 24 24"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"></path><path d="M13 19l6-6"></path><path d="M16 16l4 4"></path><path d="M19 21l2-2"></path></svg></div>
+                        <div class="card-lvl" id="lvl-claw">Lv 1</div>
+                    </div>
+                    <div class="card-title">Velocidade Garra</div>
+                    <div class="card-cost"><svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg> <span id="cost-claw">75</span></div>
+                </button>
+                
+                <button class="upgrade-card" id="btn-upg-clawCount" onclick="game.buyUpgrade('clawCount')">
+                    <div class="card-header">
+                        <div class="card-icon"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg></div>
+                        <div class="card-lvl" id="lvl-clawCount">Lv 1</div>
+                    </div>
+                    <div class="card-title">Nova Garra (+1)</div>
+                    <div class="card-cost"><svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg> <span id="cost-clawCount">300</span></div>
+                </button>
+                
+                <button class="upgrade-card" id="btn-upg-spawn" onclick="game.buyUpgrade('spawnRate')">
+                    <div class="card-header">
+                        <div class="card-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></div>
+                        <div class="card-lvl" id="lvl-spawn">Lv 1</div>
+                    </div>
+                    <div class="card-title">Produ&ccedil;&atilde;o Massa</div>
+                    <div class="card-cost"><svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg> <span id="cost-spawn">100</span></div>
+                </button>
+            </div>
+
+            <!-- Bot�o Vender Principal -->
+            <div class="sell-area" id="ui-sell">
+                <div class="sell-info">
+                    <span>Stock: <span id="accumulated-display">0</span></span>
+                    <span>Valor: <span class="val">R$ <span id="accumulated-val-display">0</span></span></span>
+                </div>
+                <button class="sell-btn" onclick="game.sellItems()">
+                    <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" fill="none" width="30" height="30"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                    VENDER
+                </button>
+            </div>
+
+        </div>
+
+        <!-- Overlays -->
+        <div id="pause-overlay" class="overlay">PAUSA</div>
+        
+        <div id="game-over-overlay" class="overlay">
+            <div class="modal-box game-over-box">
+                <h1>FAL&Ecirc;NCIA!</h1>
+                <p>Gastou mais do que produziu e o banco fechou a confeitaria.</p>
+                <p><small>Dica: Venda os doces com frequ&ecirc;ncia e evite Upgrades que n&atilde;o consegue sustentar!</small></p>
+                <div class="modal-buttons">
+                    <button class="btn-modal btn-danger" onclick="game.restartGame()">Voltar ao Menu</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="restart-overlay" class="overlay">
+            <div class="modal-box">
+                <h2>Recome&ccedil;ar do Zero?</h2>
+                <p>Vai perder todo o seu progresso e dinheiro atual.</p>
+                <div class="modal-buttons">
+                    <button class="btn-modal btn-primary" onclick="game.confirmRestart()">Sim, Recome&ccedil;ar</button>
+                    <button class="btn-modal btn-neutral" onclick="game.cancelRestart()">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interface do Tutorial -->
+    <div id="tutorial-backdrop"></div>
+    <div id="tutorial-dialog" class="interactive-ui">
+        <h2 id="tut-title">Bem-vindo!</h2>
+        <p id="tut-text">Texto do tutorial aqui.</p>
+        <button class="btn-modal btn-primary" style="width: 100%;" onclick="game.nextTutorialStep()">Avan&ccedil;ar</button>
+    </div>
+
+    <!-- Menu Principal -->
+    <div id="main-menu" class="interactive-ui">
+        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 4v12l-8 4-8-4V6z"></path><path d="M12 22V12"></path><path d="M20 6l-8 4-8-4"></path><path d="M2 10l10 5 10-5"></path></svg>
+        <h1>Confeitaria Laviollet</h1>
+        <p>Gira m&aacute;quinas, asse doces deliciosos e fuja da fal&ecirc;ncia!</p>
+        <button class="menu-btn btn-new" onclick="game.startNewGame()">Novo Jogo</button>
+        <button class="menu-btn btn-cont" id="btn-continue" style="display: none;" onclick="game.continueGame()">Continuar</button>
+    </div>
+
+    <script>
+        /**
+         * SISTEMA DE �UDIO
+         */
+        class AudioSystem {
+            constructor() {
+                this.enabled = false;
+                this.ctx = null;
+                this.bgm = new Audio('./src/audio/audio.mp3');
+                this.bgm.loop = true;
+                this.bgm.volume = 0.3; 
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.enabled = !this.enabled;
+                const btn = document.getElementById('btn-audio');
+                if (this.enabled) {
+                    btn.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>';
+                    this.init();
+                    this.bgm.play().catch(e => console.log("\u00C1udio bloqueado:", e));
+                } else {
+                    btn.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>';
+                    this.bgm.pause();
+                }
+            }
+
+            playTone(freq, type, duration, vol = 0.1, slideFreq = null) {
+                if (!this.enabled || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                if (slideFreq) {
+                    osc.frequency.exponentialRampToValueAtTime(slideFreq, this.ctx.currentTime + duration);
+                }
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+
+            playSpark() { this.playTone(150, 'sawtooth', 0.1, 0.05, 50); }
+            playClawGrab() { this.playTone(400, 'square', 0.1, 0.02); }
+            playClawDrop() { this.playTone(200, 'square', 0.1, 0.02); }
+            playSell() { this.playTone(900, 'sine', 0.1, 0.1, 1200); setTimeout(() => this.playTone(1200, 'sine', 0.2, 0.1, 1600), 100); }
+            playRepair() { this.playTone(600, 'sine', 0.1, 0.1, 1000); setTimeout(() => this.playTone(800, 'sine', 0.15, 0.1, 1200), 100); }
+            playError() { this.playTone(150, 'sawtooth', 0.2, 0.1); }
+            playGameOver() {
+                this.bgm.pause(); this.bgm.currentTime = 0;
+                this.playTone(200, 'sawtooth', 1.0, 0.1, 50);
+                setTimeout(() => this.playTone(150, 'sawtooth', 1.5, 0.1, 30), 500);
+            }
+        }
+        const audio = new AudioSystem();
+
+        /**
+         * ENGINE E CLASSES
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if(window.game) window.game.initLayout();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        const CONFIG = {
+            itemSize: 30,
+            beltWidth: 60,
+            rawMaterialCost: 2,
+            bankruptcyLimit: -500,
+            repairCost: 30,         
+            breakChance: 0.015      
+        };
+
+        const ITEM_TYPES = [
+            { id: 'cake', chance: 0.05, value: 250 },
+            { id: 'croissant', chance: 0.20, value: 50 },
+            { id: 'cupcake', chance: 1.00, value: 10 }
+        ];
+
+        class ConveyorBelt {
+            constructor(startX, startY, endX, endY) {
+                this.startX = startX; this.startY = startY;
+                this.endX = endX; this.endY = endY;
+                this.progress = 0;
+                const dx = endX - startX; const dy = endY - startY;
+                this.length = Math.sqrt(dx*dx + dy*dy);
+                this.angle = Math.atan2(dy, dx);
+            }
+            draw(ctx, speed, dt) {
+                this.progress += speed * dt;
+                if (this.progress > 40) this.progress = 0;
+                ctx.save();
+                ctx.translate(this.startX, this.startY);
+                ctx.rotate(this.angle);
+
+                ctx.lineCap = 'round';
+                ctx.lineWidth = CONFIG.beltWidth;
+                ctx.strokeStyle = '#805AD5';
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(this.length, 0); ctx.stroke();
+
+                ctx.lineWidth = CONFIG.beltWidth - 8;
+                ctx.strokeStyle = '#E9D8FD';
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(this.length, 0); ctx.stroke();
+
+                ctx.save();
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(this.length, 0);
+                ctx.lineWidth = CONFIG.beltWidth - 8; ctx.stroke(); ctx.clip();
+
+                ctx.lineWidth = 15;
+                ctx.strokeStyle = '#D6BCFA';
+                ctx.setLineDash([20, 20]);
+                ctx.lineDashOffset = -this.progress;
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(this.length, 0); ctx.stroke();
+                ctx.restore();
+
+                ctx.fillStyle = '#CBD5E0';
+                ctx.beginPath(); ctx.arc(0, 0, CONFIG.beltWidth/2 - 2, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(this.length, 0, CONFIG.beltWidth/2 - 2, 0, Math.PI*2); ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        class Item {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.state = 'BELT_1';
+                this.processed = false;
+                this.targeted = false;
+
+                let roll = Math.random();
+                let accumulatedChance = 0;
+                for (let type of ITEM_TYPES) {
+                    accumulatedChance += type.chance;
+                    if (roll <= accumulatedChance) {
+                        this.type = type; break;
+                    }
+                }
+                this.value = this.type.value;
+            }
+            draw(ctx) {
+                if (this.state === 'ACCUMULATED') return;
+                ctx.save(); ctx.translate(this.x, this.y);
+                ctx.shadowColor = 'rgba(0,0,0,0.2)'; ctx.shadowBlur = 4; ctx.shadowOffsetY = 3;
+
+                const isBaked = this.processed;
+                switch(this.type.id) {
+                    case 'cupcake':
+                        if (!isBaked) {
+                            ctx.fillStyle = '#F6E05E'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI*2); ctx.fill();
+                            ctx.fillStyle = '#E2E8F0'; ctx.fillRect(-10, 2, 20, 10);
+                        } else {
+                            ctx.fillStyle = '#A0AEC0'; ctx.beginPath(); ctx.moveTo(-10, 12); ctx.lineTo(10, 12); ctx.lineTo(14, -2); ctx.lineTo(-14, -2); ctx.fill();
+                            ctx.fillStyle = '#9F7AEA'; ctx.beginPath(); ctx.arc(0, -5, 13, 0, Math.PI*2); ctx.fill();
+                            ctx.lineWidth = 2; ctx.lineCap = 'round';
+                            ctx.strokeStyle = '#F6E05E'; ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(-3, -6); ctx.stroke();
+                            ctx.strokeStyle = '#68D391'; ctx.beginPath(); ctx.moveTo(5, -9); ctx.lineTo(7, -6); ctx.stroke();
+                            ctx.strokeStyle = '#FBD38D'; ctx.beginPath(); ctx.moveTo(0, -3); ctx.lineTo(4, -2); ctx.stroke();
+                            ctx.strokeStyle = '#FFFFFF'; ctx.beginPath(); ctx.moveTo(-5, -1); ctx.lineTo(-2, -3); ctx.stroke();
+                            ctx.fillStyle = '#E53E3E'; ctx.beginPath(); ctx.arc(0, -18, 5, 0, Math.PI*2); ctx.fill();
+                            ctx.strokeStyle = '#2F855A'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -22); ctx.quadraticCurveTo(3, -27, 5, -24); ctx.stroke();
+                        }
+                        break;
+                    case 'croissant':
+                        if (!isBaked) { ctx.fillStyle = '#FAD6A5'; ctx.strokeStyle = '#D69E2E'; } 
+                        else { ctx.fillStyle = '#D97706'; ctx.strokeStyle = '#92400E'; }
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath(); ctx.ellipse(-14, 5, 5, 4, -Math.PI/4, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                        ctx.beginPath(); ctx.ellipse(14, 5, 5, 4, Math.PI/4, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                        ctx.beginPath(); ctx.ellipse(-8, 2, 8, 7, -Math.PI/6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                        ctx.beginPath(); ctx.ellipse(8, 2, 8, 7, Math.PI/6, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                        ctx.beginPath(); ctx.ellipse(0, 0, 12, 9, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+                        break;
+                    case 'cake':
+                        if (!isBaked) {
+                            ctx.fillStyle = '#F6E05E'; ctx.fillRect(-15, -10, 30, 20);
+                        } else {
+                            ctx.fillStyle = '#744210'; ctx.fillRect(-15, -10, 30, 20);
+                            ctx.fillStyle = '#EDF2F7'; ctx.beginPath(); ctx.moveTo(-15, -10); ctx.lineTo(15, -10); ctx.lineTo(15, 0);
+                            ctx.arc(10, 0, 5, 0, Math.PI); ctx.arc(0, 0, 5, 0, Math.PI); ctx.arc(-10, 0, 5, 0, Math.PI); ctx.fill();
+                            ctx.fillStyle = '#E53E3E'; ctx.beginPath(); ctx.arc(0, -12, 4, 0, Math.PI*2); ctx.fill();
+                            ctx.strokeStyle = '#2F855A'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -15); ctx.quadraticCurveTo(2, -19, 4, -17); ctx.stroke();
+                        }
+                        break;
+                }
+                ctx.restore();
+            }
+        }
+
+        class Smoke {
+            constructor(x, y, isToxic = false) {
+                this.x = x + (Math.random() - 0.5) * 10; this.y = y;
+                this.vx = (Math.random() - 0.5) * 15; this.vy = -20 - Math.random() * 30;
+                this.life = 1.0; this.size = 5 + Math.random() * 10;
+                this.isToxic = isToxic; 
+            }
+            update(dt) {
+                this.x += this.vx * dt; this.y += this.vy * dt;
+                this.size += dt * 15; this.life -= dt * 0.5;
+            }
+            draw(ctx) {
+                if (this.life <= 0) return;
+                ctx.globalAlpha = this.life * 0.5;
+                ctx.fillStyle = this.isToxic ? '#1A202C' : '#E2E8F0';
+                ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        class Spark {
+            constructor(x, y) {
+                this.x = x; this.y = y;
+                this.vx = (Math.random() - 0.5) * 200; this.vy = (Math.random() - 0.5) * 200 - 50;
+                this.life = 1.0;
+                this.color = ['#F6E05E', '#DD6B20', '#C05621'][Math.floor(Math.random() * 3)];
+            }
+            update(dt) {
+                this.x += this.vx * dt; this.y += this.vy * dt;
+                this.vy += 400 * dt; this.life -= dt * 2;
+            }
+            draw(ctx) {
+                if (this.life <= 0) return;
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath(); ctx.arc(this.x, this.y, 3, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        class Claw {
+            constructor(baseX, baseY) {
+                this.baseX = baseX; this.baseY = baseY;
+                this.headX = baseX; this.headY = baseY + 50;
+                this.state = 'IDLE'; this.targetItem = null;
+                this.timer = 0; this.pincerOpen = true; this.isBroken = false;
+            }
+            update(dt, gameInfo) {
+                if (this.isBroken) return; 
+                const speed = gameInfo.speed;
+                const belt1EndX = gameInfo.belt1EndX; const belt1Y = gameInfo.belt1Y;
+                const belt2StartX = gameInfo.belt2StartX; const belt2Y = gameInfo.belt2Y;
+
+                const moveHead = (targetX, targetY) => {
+                    let dx = targetX - this.headX; let dy = targetY - this.headY;
+                    let dist = Math.sqrt(dx*dx + dy*dy);
+                    if (dist < speed * dt) { this.headX = targetX; this.headY = targetY; return true; } 
+                    else { this.headX += (dx/dist) * speed * dt; this.headY += (dy/dist) * speed * dt; return false; }
+                };
+
+                switch (this.state) {
+                    case 'IDLE':
+                        this.pincerOpen = true;
+                        let item = gameInfo.items.find(i => i.state === 'WAITING' && !i.targeted);
+                        if (item) { item.targeted = true; this.targetItem = item; this.state = 'DESCENDING'; } 
+                        else { moveHead(belt1EndX - 20, belt1Y - 100); }
+                        break;
+                    case 'DESCENDING':
+                        if (moveHead(this.targetItem.x, this.targetItem.y - CONFIG.itemSize/2)) {
+                            this.state = 'GRABBING'; this.timer = 0; audio.playClawGrab();
+                        }
+                        break;
+                    case 'GRABBING':
+                        this.pincerOpen = false; this.timer += dt;
+                        if (this.timer > 0.15) {
+                            this.targetItem.state = 'IN_CLAW'; this.state = 'MOVING_TO_B2';
+                            if (Math.random() < gameInfo.breakChance) this.isBroken = true;
+                        }
+                        break;
+                    case 'MOVING_TO_B2':
+                        this.targetItem.x = this.headX; this.targetItem.y = this.headY + CONFIG.itemSize/2;
+                        if (moveHead(belt2StartX + 20, belt2Y - CONFIG.itemSize/2 - 10)) {
+                            this.state = 'RELEASING'; this.timer = 0; audio.playClawDrop();
+                        }
+                        break;
+                    case 'RELEASING':
+                        this.pincerOpen = true; this.timer += dt;
+                        if (this.timer > 0.15) {
+                            this.targetItem.state = 'BELT_2'; this.targetItem.y = belt2Y;
+                            this.targetItem = null; this.state = 'RETURNING';
+                        }
+                        break;
+                    case 'RETURNING':
+                        if (moveHead(belt1EndX - 20, belt1Y - 100)) { this.state = 'IDLE'; }
+                        break;
+                }
+            }
+            draw(ctx) {
+                let midX = (this.baseX + this.headX) / 2 + 60; let midY = (this.baseY + this.headY) / 2 - 40;
+                ctx.save();
+                ctx.fillStyle = this.isBroken ? '#718096' : '#553C9A';
+                ctx.fillRect(this.baseX - 15, this.baseY - 10, 30, 20);
+                
+                ctx.lineWidth = 10; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                ctx.strokeStyle = this.isBroken ? '#A0AEC0' : '#6B46C1';
+                
+                ctx.beginPath(); ctx.moveTo(this.baseX, this.baseY); ctx.lineTo(midX, midY); ctx.lineTo(this.headX, this.headY - 10); ctx.stroke();
+                
+                ctx.fillStyle = '#2D3748';
+                ctx.beginPath(); ctx.arc(this.baseX, this.baseY, 8, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(midX, midY, 6, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(this.headX, this.headY - 10, 6, 0, Math.PI*2); ctx.fill();
+
+                ctx.translate(this.headX, this.headY);
+                ctx.fillStyle = this.isBroken ? '#718096' : '#553C9A';
+                ctx.fillRect(-15, -15, 30, 10);
+
+                ctx.lineWidth = 6; ctx.strokeStyle = '#2D3748';
+                let pincerAngle = this.pincerOpen ? 0.4 : 0.1;
+
+                ctx.save(); ctx.translate(-10, -5); ctx.rotate(pincerAngle);
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 25); ctx.lineTo(10, 30); ctx.stroke(); ctx.restore();
+
+                ctx.save(); ctx.translate(10, -5); ctx.rotate(-pincerAngle);
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 25); ctx.lineTo(-10, 30); ctx.stroke(); ctx.restore();
+
+                ctx.restore();
+            }
+        }
+
+        class GameManager {
+            constructor() {
+                this.resetState();
+                this.isPaused = true; 
+                this.isGameOver = false;
+                this.wasPausedBeforePrompt = false;
+                this.isTutorialActive = false;
+                this.tutorialStep = 0;
+
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                this.initLayout();
+                this.updateUI();
+                this.setupInteraction();
+                
+                if (localStorage.getItem('factoryIdleSave')) {
+                    document.getElementById('btn-continue').style.display = 'inline-block';
+                }
+                
+                setInterval(() => {
+                    if (!this.isGameOver && !this.isPaused && !this.isTutorialActive) this.saveGame(true);
+                }, 5000);
+                
+                requestAnimationFrame((t) => this.loop(t));
+            }
+
+            resetState() {
+                this.state = {
+                    money: 50, accumulatedCount: 0, accumulatedValue: 0, totalSold: 0,
+                    beltSpeed: 120, spawnRate: 2000, clawSpeed: 300, clawsCount: 1
+                };
+                this.upgrades = {
+                    beltSpeed: { level: 1, baseCost: 50, mult: 1.5, name: 'Velocidade da Esteira', elId: 'belt' },
+                    clawSpeed: { level: 1, baseCost: 75, mult: 1.5, name: 'Velocidade da Garra', elId: 'claw' },
+                    clawCount: { level: 1, baseCost: 300, mult: 2.5, name: 'Adicionar Garra (+1)', elId: 'clawCount' },
+                    spawnRate: { level: 1, baseCost: 100, mult: 1.6, name: 'Produ\u00E7\u00E3o de Massa', elId: 'spawn' }
+                };
+                this.processorBroken = false; 
+                this.items = []; this.sparks = []; this.smokes = []; this.claws = [];
+                this.lastTime = 0; this.spawnTimer = 0; this.smokeTimer = 0; this.maintenanceTimer = 0;
+            }
+
+            setupInteraction() {
+                const handleInteract = (e) => {
+                    if (this.isPaused || this.isGameOver || this.isTutorialActive) return;
+                    const rect = canvas.getBoundingClientRect();
+                    
+                    let clientX = e.clientX; 
+                    let clientY = e.clientY;
+                    
+                    if(e.touches && e.touches.length > 0) {
+                        clientX = e.touches[0].clientX; 
+                        clientY = e.touches[0].clientY;
+                    }
+
+                    const mouseX = clientX - rect.left;
+                    const mouseY = clientY - rect.top;
+                    this.handleRepairClick(mouseX, mouseY);
+                };
+
+                canvas.addEventListener('mousedown', handleInteract);
+                canvas.addEventListener('touchstart', handleInteract, {passive: true});
+
+                canvas.addEventListener('mousemove', (e) => {
+                    if (this.isPaused || this.isGameOver || this.isTutorialActive) { canvas.style.cursor = 'default'; return; }
+                    const rect = canvas.getBoundingClientRect();
+                    const x = e.clientX - rect.left; const y = e.clientY - rect.top;
+                    let hovering = false;
+                    const repairRadius = window.innerWidth <= 768 ? 50 : 30;
+
+                    if (this.processorBroken && Math.hypot(x - this.processorX, y - (this.belt1Y - 60)) < repairRadius) hovering = true;
+                    for (let c of this.claws) {
+                        if (c.isBroken && Math.hypot(x - c.baseX, y - (c.baseY - 40)) < repairRadius) hovering = true;
+                    }
+                    canvas.style.cursor = hovering ? 'pointer' : 'default';
+                });
+            }
+
+            handleRepairClick(x, y) {
+                const repairRadius = window.innerWidth <= 768 ? 50 : 30; 
+                const cost = CONFIG.repairCost;
+
+                if (this.processorBroken) {
+                    const px = this.processorX; const py = this.belt1Y - 60;
+                    if (Math.hypot(x - px, y - py) < repairRadius) {
+                        if (this.state.money >= cost) {
+                            this.state.money -= cost; this.processorBroken = false; audio.playRepair();
+                            this.createFloatingText(`- R$ ${cost}`, px, py, true); this.updateUI();
+                        } else {
+                            audio.playError(); this.createFloatingText('Sem Dinheiro!', px, py, true);
+                        }
+                        return;
+                    }
+                }
+
+                for (let claw of this.claws) {
+                    if (claw.isBroken) {
+                        const cx = claw.baseX; const cy = claw.baseY - 40;
+                        if (Math.hypot(x - cx, y - cy) < repairRadius) {
+                            if (this.state.money >= cost) {
+                                this.state.money -= cost; claw.isBroken = false; audio.playRepair();
+                                this.createFloatingText(`- R$ ${cost}`, cx, cy, true); this.updateUI();
+                            } else {
+                                audio.playError(); this.createFloatingText('Sem Dinheiro!', cx, cy, true);
+                            }
+                            return;
+                        }
+                    }
+                }
+            }
+
+            startNewGame() {
+                localStorage.removeItem('factoryIdleSave');
+                this.resetState();
+                this.initLayout(); this.updateUI();
+                document.getElementById('main-menu').style.display = 'none';
+                if (!audio.ctx) audio.init();
+                this.isTutorialActive = true; this.tutorialStep = 0; this.showTutorialStep();
+            }
+
+            continueGame() {
+                this.loadGame();
+                this.initLayout(); this.updateUI();
+                document.getElementById('main-menu').style.display = 'none';
+                if (!audio.ctx) audio.init(); 
+                this.isPaused = false; this.lastTime = performance.now();
+            }
+
+            showTutorialStep() {
+                const steps = [
+                    { title: "Bem-vindo &agrave; Confeitaria!", text: "O seu objetivo &eacute; assar doces, vender e crescer sem ir &agrave; fal&ecirc;ncia.", elementId: null },
+                    { title: "As Finan&ccedil;as", text: "No painel superior acompanhe o seu Saldo e Custos de Manuten&ccedil;&atilde;o. Se cair para -R$ 500, perder&aacute; o jogo!", elementId: "ui-top-bar" },
+                    { title: "Venda e Lucre", text: "Doces ficam retidos no final da esteira inferior. Clique no bot&atilde;o gigante VENDER para realizar lucros.", elementId: "ui-sell" },
+                    { title: "Expanda", text: "Com o seu lucro compre m&aacute;quinas. Equipamentos r&aacute;pidos geram mais custos por segundo. Cuidado!", elementId: "ui-bottom-panel" },
+                    { title: "Manuten&ccedil;&atilde;o de Fornos", text: "As m&aacute;quinas avariam soltando fuma&ccedil;a escura e um &iacute;cone vermelho aparece. Toque nele para reparar.", elementId: null },
+                    { title: "Comece a Assar!", text: "O forno est&aacute; quente! Administre seu dinheiro, boa sorte!", elementId: null }
+                ];
+                const step = steps[this.tutorialStep];
+                document.getElementById('tutorial-backdrop').style.display = 'block';
+                document.getElementById('tutorial-dialog').style.display = 'block';
+                document.getElementById('tut-title').innerHTML = step.title;
+                document.getElementById('tut-text').innerHTML = step.text;
+                document.querySelectorAll('.tutorial-highlight').forEach(el => el.classList.remove('tutorial-highlight'));
+                if (step.elementId) document.getElementById(step.elementId).classList.add('tutorial-highlight');
+            }
+
+            nextTutorialStep() {
+                this.tutorialStep++;
+                if (this.tutorialStep > 5) {
+                    document.getElementById('tutorial-backdrop').style.display = 'none';
+                    document.getElementById('tutorial-dialog').style.display = 'none';
+                    document.querySelectorAll('.tutorial-highlight').forEach(el => el.classList.remove('tutorial-highlight'));
+                    this.isTutorialActive = false; this.isPaused = false; this.lastTime = performance.now();
+                } else {
+                    this.showTutorialStep();
+                }
+            }
+
+            saveGame(isAuto = false) {
+                localStorage.setItem('factoryIdleSave', JSON.stringify({ state: this.state, upgrades: this.upgrades }));
+                if (!isAuto) this.createFloatingText('Jogo Guardado!', window.innerWidth/2, window.innerHeight/2);
+            }
+
+            loadGame() {
+                const saved = localStorage.getItem('factoryIdleSave');
+                if (saved) {
+                    try {
+                        const data = JSON.parse(saved);
+                        this.state = { ...this.state, ...data.state };
+                        this.upgrades = { ...this.upgrades, ...data.upgrades };
+                    } catch (e) { console.error("Erro ao carregar save", e); }
+                }
+            }
+
+            promptRestart() {
+                if (this.isGameOver) { this.restartGame(); return; }
+                this.wasPausedBeforePrompt = this.isPaused;
+                if (!this.isPaused) this.togglePause(); 
+                document.getElementById('restart-overlay').style.display = 'flex';
+            }
+
+            cancelRestart() {
+                document.getElementById('restart-overlay').style.display = 'none';
+                if (!this.wasPausedBeforePrompt) this.togglePause(); 
+            }
+
+            confirmRestart() { this.restartGame(); }
+
+            restartGame() { localStorage.removeItem('factoryIdleSave'); location.reload(); }
+
+            triggerGameOver() {
+                this.isGameOver = true;
+                document.getElementById('game-over-overlay').style.display = 'flex';
+                audio.playGameOver();
+            }
+            
+            togglePause() {
+                if (this.isGameOver || this.isTutorialActive) return; 
+                this.isPaused = !this.isPaused;
+                const btn = document.getElementById('btn-pause');
+                const overlay = document.getElementById('pause-overlay');
+                if (this.isPaused) {
+                    btn.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>';
+                    overlay.style.display = 'flex';
+                    if (audio.enabled) audio.bgm.pause(); 
+                } else {
+                    btn.innerHTML = '<svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>';
+                    overlay.style.display = 'none';
+                    this.lastTime = performance.now();
+                    if (audio.enabled) audio.bgm.play().catch(e => console.log(e)); 
+                }
+            }
+
+            initLayout() {
+                const W = canvas.width; const H = canvas.height;
+                const isMobile = W <= 768;
+                const isTablet = W > 768 && W <= 1024;
+                const isDesktop = W > 1024;
+
+                const hudHeight = 90; 
+                const rightPanelW = isDesktop ? 390 : 0;
+                const bottomHeight = isMobile ? 300 : (isTablet ? 280 : 0); 
+                
+                const safeW = W - rightPanelW;
+                const safeH = H - hudHeight - bottomHeight;
+                
+                this.belt1StartX = -50;
+                this.belt1EndX = isMobile ? safeW * 0.45 : (isTablet ? safeW * 0.5 : safeW * 0.55); 
+                
+                const minBelt1Y = hudHeight + 170; 
+                this.belt1Y = Math.max(minBelt1Y, hudHeight + (safeH * 0.35));
+                
+                this.processorX = isMobile ? safeW * 0.30 : (isTablet ? safeW * 0.35 : safeW * 0.4); 
+
+                this.belt2StartX = isMobile ? safeW * 0.15 : (isTablet ? safeW * 0.25 : safeW * 0.3); 
+                this.belt2EndX = isMobile ? safeW - 50 : safeW * 0.85;
+                
+                let idealBelt2Y = isDesktop ? (hudHeight + safeH * 0.75) : (isMobile ? H * 0.55 : H * 0.65);
+                if (!isDesktop && H - idealBelt2Y < 260) {
+                    idealBelt2Y = H - 260; 
+                }
+                this.belt2Y = Math.max(idealBelt2Y, this.belt1Y + 120);
+
+                this.belt1 = new ConveyorBelt(this.belt1StartX, this.belt1Y, this.belt1EndX, this.belt1Y);
+                this.belt2 = new ConveyorBelt(this.belt2StartX, this.belt2Y, this.belt2EndX, this.belt2Y);
+
+                this.updateClaws();
+            }
+
+            updateClaws() {
+                while (this.claws.length < this.state.clawsCount) {
+                    let spaceX = (window.innerWidth <= 768) ? 35 : 45;
+                    let startOffset = (window.innerWidth <= 768) ? 35 : 60;
+                    
+                    let baseX = this.belt1EndX + startOffset + (this.claws.length * spaceX);
+                    let baseY = this.belt1Y - 110; 
+                    this.claws.push(new Claw(baseX, baseY));
+                }
+            }
+
+            getUpgradeCost(id) { return Math.floor(this.upgrades[id].baseCost * Math.pow(this.upgrades[id].mult, this.upgrades[id].level - 1)); }
+
+            calculateMaintenance() {
+                const baseCost = this.upgrades.beltSpeed.level + this.upgrades.clawSpeed.level + (this.upgrades.clawCount.level * 3) + this.upgrades.spawnRate.level;
+                return Math.max(1, Math.ceil(baseCost / 2));
+            }
+
+            buyUpgrade(id) {
+                if (this.isGameOver || this.isTutorialActive) return; 
+                const cost = this.getUpgradeCost(id);
+                if (this.state.money >= cost) {
+                    this.state.money -= cost;
+                    this.upgrades[id].level++;
+                    switch(id) {
+                        case 'beltSpeed': this.state.beltSpeed += 30; break;
+                        case 'clawSpeed': this.state.clawSpeed += 80; break;
+                        case 'clawCount': this.state.clawsCount++; this.updateClaws(); break;
+                        case 'spawnRate': this.state.spawnRate = Math.max(300, this.state.spawnRate * 0.8); break;
+                    }
+                    this.updateUI(); this.saveGame(true);
+                }
+            }
+
+            sellItems() {
+                if (this.isGameOver || this.isTutorialActive) return;
+                if (this.state.accumulatedCount > 0) {
+                    const earnings = this.state.accumulatedValue;
+                    this.state.money += earnings;
+                    this.state.totalSold += this.state.accumulatedCount;
+                    this.state.accumulatedCount = 0; this.state.accumulatedValue = 0;
+                    audio.playSell();
+                    this.createFloatingText(`+ R$ ${earnings}`, window.innerWidth / 2, window.innerHeight - 200);
+                    this.updateUI(); this.saveGame(true);
+                }
+            }
+
+            createFloatingText(text, x, y, isDanger = false) {
+                const el = document.createElement('div');
+                el.className = 'floating-text'; el.innerText = text;
+                el.style.left = x + 'px'; el.style.top = y + 'px';
+                if (isDanger) el.style.color = '#E53E3E'; 
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 1000);
+            }
+
+            updateUI() {
+                document.getElementById('money-display').innerText = `${Math.floor(this.state.money)}`;
+                document.getElementById('money-display').parentElement.style.color = this.state.money < 0 ? 'var(--danger)' : 'var(--success)';
+                
+                document.getElementById('maint-display').innerText = `-R$ ${this.calculateMaintenance()}/s`;
+                document.getElementById('accumulated-display').innerText = this.state.accumulatedCount;
+                document.getElementById('accumulated-val-display').innerText = this.state.accumulatedValue;
+                document.getElementById('sold-display').innerText = this.state.totalSold;
+                document.getElementById('spawn-display').innerText = (1000 / this.state.spawnRate).toFixed(1) + '/s';
+                document.getElementById('claws-display').innerText = this.state.clawsCount;
+
+                for (let key in this.upgrades) {
+                    const cost = this.getUpgradeCost(key);
+                    const btn = document.getElementById(`btn-upg-${this.upgrades[key].elId}`);
+                    document.getElementById(`cost-${this.upgrades[key].elId}`).innerText = `${cost}`;
+                    document.getElementById(`lvl-${this.upgrades[key].elId}`).innerText = `Lv ${this.upgrades[key].level}`;
+                    btn.disabled = this.state.money < cost;
+                }
+            }
+
+            spawnItem() {
+                this.state.money -= CONFIG.rawMaterialCost;
+                this.items.push(new Item(this.belt1StartX, this.belt1Y));
+                this.updateUI();
+            }
+
+            loop(timestamp) {
+                if (!this.lastTime) this.lastTime = timestamp;
+                const dt = Math.min((timestamp - this.lastTime) / 1000, 0.1);
+                this.lastTime = timestamp;
+
+                if (!this.isPaused && !this.isGameOver && !this.isTutorialActive) this.update(dt);
+                this.draw();
+                requestAnimationFrame((t) => this.loop(t));
+            }
+
+            update(dt) {
+                this.maintenanceTimer += dt;
+                if (this.maintenanceTimer >= 1.0) {
+                    this.state.money -= this.calculateMaintenance();
+                    this.maintenanceTimer -= 1.0;
+                    this.updateUI();
+                    if (this.state.money <= CONFIG.bankruptcyLimit) { this.triggerGameOver(); return; }
+                }
+
+                this.spawnTimer += dt * 1000;
+                if (this.spawnTimer >= this.state.spawnRate) { this.spawnTimer = 0; this.spawnItem(); }
+
+                this.smokeTimer += dt;
+                if (this.smokeTimer > 0.2) {
+                    this.smokes.push(new Smoke(this.processorX, this.belt1Y - 30, this.processorBroken));
+                    this.smokeTimer = 0;
+                }
+
+                for (let i = 0; i < this.items.length; i++) {
+                    let item = this.items[i];
+                    let canMove = true;
+                    let itemAhead = this.items.find(other => other !== item && other.state === item.state && other.x > item.x && other.x - item.x < CONFIG.itemSize + 5);
+                    if (itemAhead) canMove = false;
+
+                    if (item.state === 'BELT_1') {
+                        if (this.processorBroken && item.x >= this.processorX - 20 && item.x <= this.processorX) canMove = false;
+                        if (canMove) item.x += this.state.beltSpeed * dt;
+                        
+                        if (item.x > this.processorX && !item.processed) {
+                            if (!this.processorBroken) {
+                                item.processed = true; audio.playSpark();
+                                for(let j=0; j<8; j++) this.sparks.push(new Spark(item.x, item.y));
+                                if (Math.random() < CONFIG.breakChance) this.processorBroken = true;
+                            }
+                        }
+                        if (item.x >= this.belt1EndX - 20) item.state = 'WAITING';
+                    } 
+                    else if (item.state === 'BELT_2') {
+                        if (canMove) item.x += this.state.beltSpeed * dt;
+                        if (item.x >= this.belt2EndX) {
+                            item.state = 'ACCUMULATED'; this.state.accumulatedCount++; this.state.accumulatedValue += item.value;
+                            this.updateUI();
+                        }
+                    }
+                }
+
+                this.items = this.items.filter(i => i.state !== 'ACCUMULATED');
+                this.claws.forEach(claw => claw.update(dt, { speed: this.state.clawSpeed, belt1EndX: this.belt1EndX, belt1Y: this.belt1Y, belt2StartX: this.belt2StartX, belt2Y: this.belt2Y, items: this.items, breakChance: CONFIG.breakChance }));
+                this.sparks.forEach(s => s.update(dt)); this.sparks = this.sparks.filter(s => s.life > 0);
+                this.smokes.forEach(s => s.update(dt)); this.smokes = this.smokes.filter(s => s.life > 0);
+            }
+
+            drawRepairIcon(ctx, x, y) {
+                const time = Date.now() / 150;
+                const offsetY = Math.sin(time) * 5;
+                ctx.save(); ctx.translate(x, y + offsetY);
+                
+                ctx.fillStyle = '#E53E3E'; ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3; ctx.stroke();
+
+                ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 24px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText('\u2699', 0, 2); 
+
+                ctx.fillStyle = '#E53E3E'; ctx.font = 'bold 15px Arial'; ctx.shadowColor = 'white'; ctx.shadowBlur = 4;
+                ctx.fillText(`R$ ${CONFIG.repairCost}`, 0, 35);
+                ctx.restore();
+            }
+
+            drawProcessor(ctx) {
+                ctx.save(); ctx.translate(this.processorX, this.belt1Y);
+                ctx.fillStyle = '#E2E8F0'; ctx.fillRect(-25, -CONFIG.itemSize - 10, 50, CONFIG.itemSize*2 + 10);
+                ctx.fillStyle = '#A0AEC0'; ctx.fillRect(-10, -CONFIG.itemSize - 40, 20, 30); 
+                ctx.fillStyle = '#718096'; ctx.fillRect(-20, -25, 40, 5);
+                ctx.fillStyle = this.processorBroken ? '#1A202C' : '#DD6B20'; ctx.fillRect(-15, -15, 30, 25);
+                if (!this.processorBroken) {
+                    ctx.fillStyle = '#F6E05E'; ctx.globalAlpha = 0.5 + Math.sin(Date.now() / 100) * 0.2; 
+                    ctx.fillRect(-10, -5, 20, 10); ctx.globalAlpha = 1.0;
+                }
+                ctx.restore();
+            }
+
+            draw() {
+                ctx.fillStyle = '#FAF5FF'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                if (this.belt1) this.belt1.draw(ctx, this.state.beltSpeed, 0.016);
+                if (this.belt2) {
+                    this.belt2.draw(ctx, this.state.beltSpeed, 0.016);
+                    ctx.save();
+                    ctx.translate(this.belt2EndX + 15, this.belt2Y);
+                    ctx.fillStyle = '#D6BCFA'; ctx.fillRect(-15, -25, 30, 50);
+                    ctx.fillStyle = '#B794F4'; ctx.fillRect(-10, -20, 20, 40);
+                    ctx.fillStyle = '#805AD5'; ctx.fillRect(10, -25, 5, 50);
+                    ctx.fillRect(-15, -25, 5, 50); ctx.fillRect(-15, -25, 30, 5); ctx.fillRect(-15, 20, 30, 5);
+                    ctx.restore();
+                }
+                this.drawProcessor(ctx);
+                this.smokes.forEach(s => s.draw(ctx));
+                this.items.filter(i => i.state !== 'IN_CLAW').forEach(i => i.draw(ctx));
+                this.claws.forEach(claw => claw.draw(ctx));
+                this.items.filter(i => i.state === 'IN_CLAW').forEach(i => i.draw(ctx));
+                this.sparks.forEach(s => s.draw(ctx));
+                if (this.processorBroken) this.drawRepairIcon(ctx, this.processorX, this.belt1Y - 60);
+                this.claws.forEach(claw => { if (claw.isBroken) this.drawRepairIcon(ctx, claw.baseX, claw.baseY - 50); });
+            }
+        }
+
+        window.game = new GameManager();
+
+    </script>
+</body>
+</html>
